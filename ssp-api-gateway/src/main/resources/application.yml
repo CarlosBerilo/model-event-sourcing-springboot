@@ -1,0 +1,76 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: ssp-api-gateway
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+  cloud:
+    gateway:
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origins: 
+              - ${FRONTEND_ORIGIN:http://localhost:5173}
+              - http://localhost:5174
+            allowed-methods: [GET, POST, PUT, OPTIONS]
+            allowed-headers: [Authorization, Content-Type, Idempotency-Key, X-Correlation-ID]
+            allow-credentials: false
+            max-age: 3600
+      routes:
+        - id: transaction-command
+          uri: ${COMMAND_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/api/v1/transacoes/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 10
+                redis-rate-limiter.burstCapacity: 20
+                key-resolver: "#{@ipKeyResolver}"
+        - id: transaction-query
+          uri: ${QUERY_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/api/v1/consultas/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                key-resolver: "#{@ipKeyResolver}"
+        - id: command-openapi
+          uri: ${COMMAND_SERVICE_URL:http://localhost:8081}
+          predicates:
+            - Path=/command/v3/api-docs
+          filters:
+            - StripPrefix=1
+        - id: query-openapi
+          uri: ${QUERY_SERVICE_URL:http://localhost:8083}
+          predicates:
+            - Path=/query/v3/api-docs
+          filters:
+            - StripPrefix=1
+  web:
+    resources:
+      add-mappings: false
+
+springdoc:
+  swagger-ui:
+    urls:
+      - name: Transações - Command
+        url: /command/v3/api-docs
+      - name: Consultas - Query
+        url: /query/v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,gateway
+  endpoint:
+    health:
+      probes:
+        enabled: true
