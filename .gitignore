@@ -1,0 +1,11 @@
+.env
+.idea/
+.vscode/
+**/target/
+**/node_modules/
+frontend-web/dist/
+frontend-web/.vite/
+sentinel-stream-web/dist/
+sentinel-stream-web/.vite/
+*.log
+data/
